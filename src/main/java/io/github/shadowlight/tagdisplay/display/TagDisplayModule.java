@@ -46,7 +46,7 @@ public final class TagDisplayModule {
 
     public void start() {
         removeOrphanDisplays();
-        followTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
+        followTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         refreshAll();
     }
 
@@ -107,7 +107,11 @@ public final class TagDisplayModule {
         } else if (!display.text().equals(definition.display())) {
             display.text(definition.display());
         }
-        display.teleport(displayLocation(player));
+        Location target = displayLocation(player);
+        Location current = display.getLocation();
+        if (current.getWorld() != target.getWorld() || current.distanceSquared(target) > 1.0e-8) {
+            display.teleport(target);
+        }
     }
 
     public void remove(UUID playerId) {
@@ -147,6 +151,9 @@ public final class TagDisplayModule {
             display.setGravity(false);
             display.setInvulnerable(true);
             display.setPersistent(false);
+            // Smooth each tick's positional update on the client instead of
+            // making the tag visibly snap behind the moving player.
+            display.setTeleportDuration(1);
             display.getPersistentDataContainer().set(ownedKey, PersistentDataType.BYTE, (byte) 1);
         });
     }
