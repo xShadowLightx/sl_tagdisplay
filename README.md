@@ -69,14 +69,15 @@ The output JAR filename identifies its target. The Paper version can be changed 
 
 ## Current implementation status
 
-- Project scaffold and both Paper build targets: implemented and built.
 - Tag configuration, menus, saved choices, display entities, and permission/Discord role checks: implemented.
 - DiscordSRV role lookup and optional built-in Discord bot/link flow: implemented; needs configuration and live-server verification.
 - PlaceholderAPI headtag expansion: implemented and optional.
-- GitHub release update check and startup banner: implemented.
 - In-game creation, editing, and deletion of tag definitions: implemented through `/tagdisplay admin`.
+- In Game Player Manageable Tag Access - Allow players to give owned tags to others in game (non discord stack): Planned / WIP
+- In Game Player Manageable Tag Access #2 - (Discord Stack) same as before, but also assigns the cooresponding discord role : Planned / WIP
+- Version Compatibility : Planned / WIP
+- CraftingStore / Tebex Compt. Hooks : Planned / WIP
 
-See [`docs/requirements.md`](docs/requirements.md) for the fuller requirements and design notes.
 
 
 
