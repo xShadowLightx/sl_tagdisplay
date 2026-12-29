@@ -37,16 +37,6 @@ The project is in early development. The current build includes tag displays, se
 - Administrators can reload tag configuration without restarting the server.
 - The headtag and gangtag systems are separate modules. An issue in one should not disable the other.
 
-## Compatibility targets
-
-The project will produce two builds from one codebase:
-
-| Build | Server target | Java |
-| --- | --- | --- |
-| Main | Paper 26.3 and later 26.x releases | 25 |
-| Compatibility | Paper 1.21.11 | 21 |
-
-The 1.21.11 build is for testing the plugin on that server version. The builds use matching Paper API dependencies and `api-version` metadata. Shared code will be kept compatible with the 1.21.11 API; version-specific behavior can be isolated in adapters.
 
 ## Optional integrations
 
@@ -80,3 +70,11 @@ The output JAR filename identifies its target. The Paper version can be changed 
 - In-game creation/editing of tag definitions: not yet implemented; configure tags in `config.yml`.
 
 See [`docs/requirements.md`](docs/requirements.md) for the fuller requirements and design notes.
+
+
+
+## Known Issues
+
+-when the player moves, the tags appear to "jump" as the player moves around. this is an intentional side effect of the text placement magic at work. there is no plans to change this. 
+
+- when tags are set, TagDisplay does not have built in functionality for checking and processing player state changes (noclip, vanish, spectator, etc) so the tags will remain on untill manualy turned off. thus showing the player location if you are using vanish for example. functionality for this may be added in a future update
