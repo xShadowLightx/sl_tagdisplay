@@ -1,5 +1,9 @@
 <img src="assets/sl-tagdisplay-banner.svg" alt="SL Tag Display banner" width="100%">
 
+[![Latest release](https://img.shields.io/github/v/release/xShadowLightx/sl_tagdisplay?display_name=tag&label=release)](https://github.com/xShadowLightx/sl_tagdisplay/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/xShadowLightx/sl_tagdisplay/total?label=downloads)](https://github.com/xShadowLightx/sl_tagdisplay/releases)
+![Paper versions](https://img.shields.io/badge/Paper-1.21.11%20%7C%2026.3%2B-27a9e1)
+
 # SL Tag Display
 
 SL Tag Display is a Minecraft Java plugin for Paper servers. Players choose a headtag and a gangtag from tags they are allowed to use, and the plugin displays each in its own place around their name.
