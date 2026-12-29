@@ -41,6 +41,9 @@ public final class HeadtagPlaceholderExpansion extends PlaceholderExpansion {
         if (!"headtag".equalsIgnoreCase(params) || offlinePlayer == null) {
             return null;
         }
+        if (!plugin.isModuleEnabled(TagType.HEADTAG)) {
+            return "";
+        }
         Player player = offlinePlayer.getPlayer();
         if (player == null) {
             return "";

@@ -35,7 +35,21 @@ settings:
   # Unset selections remain empty; players select tags through their menus.
   clear-selection-on-access-loss: true
 
+modules:
+  headtags:
+    enabled: true
+  gangtags:
+    enabled: true
+
+admin-menu:
+  enabled: true
+
 # Checks GitHub Releases on startup. Set enabled to false to disable it.
 update-check:
   enabled: true
   repository: "xShadowLightx/sl_tagdisplay"
+
+debug:
+  # Print every successfully loaded tag and its permission node at startup.
+  # Discord-only tags are listed with "none (Discord role access)".
+  list-active-tags-on-startup: true

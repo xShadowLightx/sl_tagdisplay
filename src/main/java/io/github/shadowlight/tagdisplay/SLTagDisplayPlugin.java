@@ -10,6 +10,8 @@ import io.github.shadowlight.tagdisplay.discord.LinkCodeManager;
 import io.github.shadowlight.tagdisplay.display.PlayerTagListener;
 import io.github.shadowlight.tagdisplay.display.TagDisplayModule;
 import io.github.shadowlight.tagdisplay.menu.TagMenu;
+import io.github.shadowlight.tagdisplay.menu.TagAdminMenu;
+import io.github.shadowlight.tagdisplay.model.TagDefinition;
 import io.github.shadowlight.tagdisplay.model.TagType;
 import io.github.shadowlight.tagdisplay.storage.PlayerSelectionStore;
 import net.kyori.adventure.text.Component;
@@ -36,6 +38,7 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
     private BuiltInDiscordBot builtInDiscord;
     private TagAccessService access;
     private TagMenu tagMenu;
+    private TagAdminMenu tagAdminMenu;
     private boolean placeholdersRegistered;
     private GitHubUpdateChecker updateChecker;
 
@@ -76,7 +79,9 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
         }
 
         tagMenu = new TagMenu(this, catalogs, displayModules, selections, access);
+        tagAdminMenu = new TagAdminMenu(this);
         getServer().getPluginManager().registerEvents(tagMenu, this);
+        getServer().getPluginManager().registerEvents(tagAdminMenu, this);
         getServer().getPluginManager().registerEvents(new PlayerTagListener(List.copyOf(displayModules.values())), this);
         registerCommands();
         if (!isEnabled()) {
@@ -94,6 +99,7 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
 
         registerPlaceholderExpansionIfAvailable();
         logStartupBanner();
+        warnAboutDisabledModules();
         updateChecker = new GitHubUpdateChecker(this);
         updateChecker.checkAsync();
     }
@@ -143,17 +149,61 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
             }
         }
         for (TagDisplayModule module : displayModules.values()) {
-            module.refreshAll();
+            module.reload();
         }
+        warnAboutDisabledModules();
         return loadedAny;
     }
 
+    public boolean saveAndReloadPluginConfiguration() {
+        try {
+            saveConfig();
+        } catch (RuntimeException exception) {
+            getLogger().severe("Could not save configuration: " + exception.getMessage());
+            return false;
+        }
+        return reloadPluginConfiguration();
+    }
+
     public void openMenu(Player player, TagType type) {
-        tagMenu.open(player, type, 0);
+        openMenu(player, type, 0);
     }
 
     public void openMenu(Player player, TagType type, int page) {
+        if (!isModuleEnabled(type)) {
+            player.sendMessage(moduleDisabledMessage(player, type));
+            return;
+        }
         tagMenu.open(player, type, page);
+    }
+
+    public void openAdminMenu(Player player) {
+        if (!isAdminMenuEnabled()) {
+            player.sendMessage(Component.text("The tag admin menu is disabled in the plugin config."));
+            return;
+        }
+        if (tagAdminMenu != null) tagAdminMenu.open(player);
+    }
+
+    public boolean isModuleEnabled(TagType type) {
+        return getConfig().getBoolean("modules." + type.configKey() + ".enabled", true);
+    }
+
+    public Component moduleDisabledMessage(Player player, TagType type) {
+        if (!player.hasPermission("sltagdisplay.admin")) {
+            return Component.text("That option is disabled.");
+        }
+        return Component.text(type.displayName() + "s are disabled. Enable modules."
+                + type.configKey() + ".enabled in config.yml and run /tagdisplay reload. "
+                + "Required permission: sltagdisplay.admin.");
+    }
+
+    public boolean isAdminMenuEnabled() {
+        return getConfig().getBoolean("admin-menu.enabled", true);
+    }
+
+    public void cancelAdminPrompt(Player player) {
+        if (tagAdminMenu != null) tagAdminMenu.cancelPrompt(player);
     }
 
     public void beginDiscordLink(Player player) {
@@ -279,6 +329,32 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
         if (updateChecker != null) {
             updateChecker.notifyIfAvailable(event.getPlayer());
         }
+        warnPlayerAboutDisabledModules(event.getPlayer());
+    }
+
+    private void warnAboutDisabledModules() {
+        for (TagType type : TagType.values()) {
+            if (!isModuleEnabled(type)) {
+                String warning = type.displayName() + " module is disabled by modules." + type.configKey()
+                        + ".enabled=false. Enable it in config.yml and run /tagdisplay reload; "
+                        + "sltagdisplay.admin is required to reload the configuration.";
+                getLogger().warning(warning);
+            }
+        }
+        for (Player player : getServer().getOnlinePlayers()) {
+            warnPlayerAboutDisabledModules(player);
+        }
+    }
+
+    private void warnPlayerAboutDisabledModules(Player player) {
+        if (!player.hasPermission("sltagdisplay.admin")) return;
+        for (TagType type : TagType.values()) {
+            if (!isModuleEnabled(type)) {
+                player.sendMessage(Component.text("[SL Tag Display] Warning: " + type.displayName()
+                        + " module is disabled (modules." + type.configKey() + ".enabled=false). "
+                        + "Enable it in config.yml and run /tagdisplay reload. Required permission: sltagdisplay.admin."));
+            }
+        }
     }
 
     private void logStartupBanner() {
@@ -299,10 +375,37 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
         console.sendMessage(" §7Integrations: " + integrationSummary());
         console.sendMessage("§8----------------------------------------");
         console.sendMessage("§b  ✔ SL Tag Display is ready");
-        console.sendMessage("§7  Headtags: " + catalogs.get(TagType.HEADTAG).all().size()
-                + " | Gangtags: " + catalogs.get(TagType.GANGTAG).all().size());
+        console.sendMessage("§7  Headtags: " + moduleStatus(TagType.HEADTAG)
+                + " | Gangtags: " + moduleStatus(TagType.GANGTAG));
         console.sendMessage("§7  Commands: /headtag, /gangtag, /tagdisplay");
         console.sendMessage("§8----------------------------------------");
+
+        if (getConfig().getBoolean("debug.list-active-tags-on-startup", true)) {
+            logActiveTags(TagType.HEADTAG);
+            logActiveTags(TagType.GANGTAG);
+        }
+    }
+
+    private void logActiveTags(TagType type) {
+        if (!isModuleEnabled(type)) {
+            getLogger().info(type.displayName() + " module is disabled; no active tags.");
+            return;
+        }
+        List<TagDefinition> tags = List.copyOf(catalogs.get(type).all());
+        if (tags.isEmpty()) {
+            getLogger().info("Active " + type.displayName().toLowerCase() + "s: none");
+            return;
+        }
+        getLogger().info("Active " + type.displayName().toLowerCase() + "s:");
+        for (TagDefinition tag : tags) {
+            String permission = tag.permission() == null || tag.permission().isBlank()
+                    ? "none (Discord role access)" : tag.permission();
+            getLogger().info("  " + tag.id() + " -> permission: " + permission);
+        }
+    }
+
+    private String moduleStatus(TagType type) {
+        return isModuleEnabled(type) ? catalogs.get(type).all().size() + " active" : "disabled";
     }
 
     private String integrationSummary() {

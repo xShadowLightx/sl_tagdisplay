@@ -46,7 +46,20 @@ public final class TagDisplayModule {
 
     public void start() {
         removeOrphanDisplays();
-        followTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        if (isEnabled()) {
+            startFollowing();
+            refreshAll();
+        }
+    }
+
+    public void reload() {
+        if (!isEnabled()) {
+            stop();
+            return;
+        }
+        if (followTask == null) {
+            startFollowing();
+        }
         refreshAll();
     }
 
@@ -71,6 +84,10 @@ public final class TagDisplayModule {
     }
 
     public void refresh(Player player) {
+        if (!isEnabled()) {
+            remove(player.getUniqueId());
+            return;
+        }
         String selectedId = selections.get(player.getUniqueId(), type);
         if (selectedId == null) {
             remove(player.getUniqueId());
@@ -135,6 +152,16 @@ public final class TagDisplayModule {
                 }
                 iterator.remove();
             }
+        }
+    }
+
+    private boolean isEnabled() {
+        return plugin.getConfig().getBoolean("modules." + type.configKey() + ".enabled", true);
+    }
+
+    private void startFollowing() {
+        if (followTask == null) {
+            followTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         }
     }
 

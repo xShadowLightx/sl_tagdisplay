@@ -33,7 +33,7 @@ The project is in early development. The current build includes tag displays, se
 
 ### Administration and reliability
 
-- Administrators can create, edit, and remove tag definitions in configuration or with in-game admin commands.
+- Administrators can create, edit, and remove tag definitions from the in-game management menu.
 - Administrators can reload tag configuration without restarting the server.
 - The headtag and gangtag systems are separate modules. An issue in one should not disable the other.
 
@@ -46,8 +46,15 @@ The project is in early development. The current build includes tag displays, se
 - **PlaceholderAPI:** provides `%sltagdisplay_headtag%` for chat-format plugins. PlaceholderAPI is optional; in-world displays work without it.
 - **TAB:** the plugin will not modify TAB's player list formatting.
 - **GitHub Releases:** on startup, the plugin checks the configured repository for a newer release. Operators receive a clickable release notice in chat when an update is available. Set `update-check.enabled: false` to turn this off.
+- **Startup tag listing:** logs every loaded headtag and gangtag with its permission node by default. Set `debug.list-active-tags-on-startup: false` to hide the listing.
 
 To use only permission nodes, set `access.mode: permissions`; no Discord connection is started. Permission nodes always grant access regardless of role membership. Set `access.fallback-to-permissions: true` if you also want permission nodes to grant access to players who lack a Discord role while Discord is unavailable or still loading.
+
+## In-game tag management
+
+Players with `sltagdisplay.admin` can run `/tagdisplay admin` to open the management menu. Select headtags or gangtags, then create a tag or click an existing one to edit its display text, permission node, Discord role IDs, and menu icon. The menu also includes a delete confirmation. When entering a permission node, role list, or icon, type `none` to clear the value where supported. Type `cancel` or run `/tagdisplay cancel` to leave a text prompt. Changes save to `plugins/SLTagDisplay/config.yml` and reload the tag definitions immediately.
+
+Set `admin-menu.enabled: false` to disable the in-game admin menu. Set `modules.headtags.enabled` or `modules.gangtags.enabled` to `false` to stop that module's displays and player selection menu. These options take effect after `/tagdisplay reload`; the tag definitions stay in the config for later re-enabling. A disabled module produces a console warning and a chat warning for admins with `sltagdisplay.admin` on startup, reload, and admin join. Admins who open its menu see the setting and required permission; regular players only see that the option is disabled.
 
 ## Build
 
@@ -67,7 +74,7 @@ The output JAR filename identifies its target. The Paper version can be changed 
 - DiscordSRV role lookup and optional built-in Discord bot/link flow: implemented; needs configuration and live-server verification.
 - PlaceholderAPI headtag expansion: implemented and optional.
 - GitHub release update check and startup banner: implemented.
-- In-game creation/editing of tag definitions: not yet implemented; configure tags in `config.yml`.
+- In-game creation, editing, and deletion of tag definitions: implemented through `/tagdisplay admin`.
 
 See [`docs/requirements.md`](docs/requirements.md) for the fuller requirements and design notes.
 

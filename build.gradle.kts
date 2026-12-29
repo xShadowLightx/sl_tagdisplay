@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "io.github.shadowlight"
-version = "1.0.0"
+version = "1.1.0"
 
 val paperTarget = providers.gradleProperty("paperTarget").orElse("26.3").get()
 val isLegacyTarget = paperTarget == "1.21.11"

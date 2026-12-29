@@ -1,5 +1,6 @@
 package io.github.shadowlight.tagdisplay.menu;
 
+import io.github.shadowlight.tagdisplay.SLTagDisplayPlugin;
 import io.github.shadowlight.tagdisplay.access.AccessResult;
 import io.github.shadowlight.tagdisplay.access.TagAccessService;
 import io.github.shadowlight.tagdisplay.config.TagCatalog;
@@ -18,7 +19,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,13 +32,13 @@ public final class TagMenu implements Listener {
     private static final int CLEAR_SLOT = 49;
     private static final int NEXT_SLOT = 53;
 
-    private final JavaPlugin plugin;
+    private final SLTagDisplayPlugin plugin;
     private final Map<TagType, TagCatalog> catalogs;
     private final Map<TagType, TagDisplayModule> displayModules;
     private final PlayerSelectionStore selections;
     private final TagAccessService access;
 
-    public TagMenu(JavaPlugin plugin, Map<TagType, TagCatalog> catalogs,
+    public TagMenu(SLTagDisplayPlugin plugin, Map<TagType, TagCatalog> catalogs,
                    Map<TagType, TagDisplayModule> displayModules,
                    PlayerSelectionStore selections, TagAccessService access) {
         this.plugin = plugin;
@@ -49,6 +49,10 @@ public final class TagMenu implements Listener {
     }
 
     public void open(Player player, TagType type, int requestedPage) {
+        if (!plugin.getConfig().getBoolean("modules." + type.configKey() + ".enabled", true)) {
+            player.sendMessage(plugin.moduleDisabledMessage(player, type));
+            return;
+        }
         List<TagDefinition> available = new ArrayList<>();
         boolean checkingDiscord = false;
         for (TagDefinition tag : catalogs.get(type).all()) {
@@ -111,6 +115,11 @@ public final class TagMenu implements Listener {
         }
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != event.getView().getTopInventory()) {
+            return;
+        }
+        if (!plugin.getConfig().getBoolean("modules." + holder.type().configKey() + ".enabled", true)) {
+            player.closeInventory();
+            player.sendMessage(plugin.moduleDisabledMessage(player, holder.type()));
             return;
         }
 

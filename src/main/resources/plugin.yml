@@ -19,10 +19,10 @@ commands:
     usage: /gangtag
   tagdisplay:
     description: Manage SL Tag Display.
-    usage: /tagdisplay <reload|link|unlink|help>
+    usage: /tagdisplay <admin|reload|link|unlink|cancel|help>
 permissions:
   sltagdisplay.admin:
-    description: Manage tag definitions and reload the plugin configuration.
+    description: Open the tag management menu and reload the plugin configuration.
     default: op
   sltagdisplay.update-notify:
     description: Receives a clickable notification when a newer GitHub release is available.

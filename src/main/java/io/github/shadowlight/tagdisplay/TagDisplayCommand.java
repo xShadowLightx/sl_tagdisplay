@@ -17,8 +17,32 @@ public final class TagDisplayCommand implements CommandExecutor {
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             sender.sendMessage(Component.text("/headtag - choose your headtag"));
             sender.sendMessage(Component.text("/gangtag - choose your gangtag"));
+            sender.sendMessage(Component.text("/tagdisplay admin - manage tag definitions in game"));
             sender.sendMessage(Component.text("/tagdisplay reload - reload tag definitions"));
-            sender.sendMessage(Component.text("/tagdisplay link|unlink - manage built-in Discord linking"));
+            sender.sendMessage(Component.text("/tagdisplay link|unlink - manage Discord linking"));
+            sender.sendMessage(Component.text("/tagdisplay cancel - cancel an admin chat prompt"));
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("admin")) {
+            if (!sender.hasPermission("sltagdisplay.admin")) {
+                sender.sendMessage(Component.text("You do not have permission to manage tags."));
+                return true;
+            }
+            if (!(sender instanceof org.bukkit.entity.Player player)) {
+                sender.sendMessage(Component.text("Use this command in game."));
+                return true;
+            }
+            plugin.openAdminMenu(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("cancel")) {
+            if (!(sender instanceof org.bukkit.entity.Player player)) {
+                sender.sendMessage(Component.text("Use this command in game."));
+                return true;
+            }
+            plugin.cancelAdminPrompt(player);
             return true;
         }
 
