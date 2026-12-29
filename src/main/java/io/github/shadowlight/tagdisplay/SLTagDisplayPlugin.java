@@ -48,6 +48,7 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         saveDefaultConfig();
         migrateMissingConfigOptions();
+        saveResource("README.txt", false);
         saveResource("player-selections.yml", false);
         saveResource("discord-links.yml", false);
         getServer().getPluginManager().registerEvents(this, this);

@@ -75,6 +75,10 @@ gradle build -PpaperTarget=1.21.11
 
 The output JAR filename identifies its target. The Paper version can be changed with `paperTarget`; use a supported 26.x release for the main build, or `1.21.11` for the compatibility build.
 
+## Support
+
+For help with SL Tag Display, join the [ShadowLight Discord support server](https://discord.gg/FMvSubmg3M).
+
 ## Current implementation status
 
 - Tag configuration, menus, saved choices, display entities, and permission/Discord role checks: implemented.
