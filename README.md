@@ -25,8 +25,10 @@ The project is in early development. The current build includes tag displays, se
 - Players choose their own active headtag and gangtag from in-game menus.
 - Access can use permission nodes, DiscordSRV-linked Discord roles, or the plugin's optional built-in Discord bot and account-link flow. Choose one with `access.mode` in `config.yml`.
 - A tag's permission node always grants access, including in either Discord mode. A Discord role can also grant access to a player who does not have that permission node.
+- `sltagdisplay.headtag.*` grants every configured headtag, and `sltagdisplay.gangtag.*` grants every configured gangtag. These also grant access when Discord role access is enabled.
 - Discord access can be switched off completely by setting `access.mode: permissions`. Permission nodes then become the sole access method. `fallback-to-permissions: true` can additionally grant access from a tag's permission node when the selected Discord provider is unavailable or still loading.
 - Each tag can list multiple Discord role IDs, and one Discord role can be listed on multiple tags. When permission fallback is enabled, configure a permission node on every Discord-gated tag too.
+- `access.discord.guild-id` accepts multiple Discord server IDs as a comma-separated value or YAML list. DiscordSRV and the built-in bot check configured servers for a linked player's matching tag role.
 - LuckPerms can manage the permission nodes, along with any other compatible permissions plugin.
 - Players cannot create or edit tag definitions.
 - A player's headtag and gangtag choices are saved separately.
@@ -55,6 +57,8 @@ To use only permission nodes, set `access.mode: permissions`; no Discord connect
 Players with `sltagdisplay.admin` can run `/tagdisplay admin` to open the management menu. Select headtags or gangtags, then create a tag or click an existing one to edit its display text, permission node, Discord role IDs, and menu icon. The menu also includes a delete confirmation. When entering a permission node, role list, or icon, type `none` to clear the value where supported. Type `cancel` or run `/tagdisplay cancel` to leave a text prompt. Changes save to `plugins/SLTagDisplay/config.yml` and reload the tag definitions immediately.
 
 Set `admin-menu.enabled: false` to disable the in-game admin menu. Set `modules.headtags.enabled` or `modules.gangtags.enabled` to `false` to stop that module's displays and player selection menu. These options take effect after `/tagdisplay reload`; the tag definitions stay in the config for later re-enabling. A disabled module produces a console warning and a chat warning for admins with `sltagdisplay.admin` on startup, reload, and admin join. Admins who open its menu see the setting and required permission; regular players only see that the option is disabled.
+
+When the plugin starts, it adds missing default configuration options to an existing `config.yml` while keeping current values and tag definitions. You do not need to replace or rebuild your server's config after updating the plugin.
 
 ## Build
 

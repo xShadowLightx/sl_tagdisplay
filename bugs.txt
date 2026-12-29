@@ -1,0 +1,24 @@
+Active Bugs and Causes
+
+1. No Detection for player status changes
+- status: active
+- severity: moderate
+- descritpion: when a player (staff in particular) makes a status change (i.e vanish, gamemode, etc) TagDisplay dosent detect it. 
+if the player currentl;y has active tags, they stay active. and if the player is currenlty in vanish for example, the tags still show, thus showing the players location, nullifying vanish mode.
+- Expected Result: the tags should toggle off automaticly when going into vanish or spectator, the states should save, and when then player come sback out of vanish or spectator, the tags should re-appear
+- Actual Result: Tags Show Regardless of player states
+- Fix: Add State Tracking and auto management of tags based on current state.
+
+
+2. 
+
+Bug Log Template
+
+- Bug:
+- Status: Active
+- Severity:
+- Steps to reproduce:
+- Expected result:
+- Actual result:
+- Suspected or confirmed cause:
+- Fix/mitigation:

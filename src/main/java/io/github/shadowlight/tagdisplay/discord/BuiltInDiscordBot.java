@@ -1,6 +1,7 @@
 package io.github.shadowlight.tagdisplay.discord;
 
 import io.github.shadowlight.tagdisplay.access.AccessResult;
+import io.github.shadowlight.tagdisplay.access.DiscordGuildIds;
 import io.github.shadowlight.tagdisplay.access.DiscordRoleProvider;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -24,6 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -55,10 +57,10 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
         if (!started.compareAndSet(false, true)) {
             return;
         }
-        String guildId = guildId();
+        Set<String> guildIds = Set.copyOf(guildIds());
         String tokenEnvironment = plugin.getConfig().getString("access.discord.token-environment-variable", "SLTAGDISPLAY_DISCORD_TOKEN").trim();
         String token = System.getenv(tokenEnvironment);
-        if (!guildId.matches("[0-9]{17,20}") || token == null || token.isBlank()) {
+        if (guildIds.isEmpty() || token == null || token.isBlank()) {
             plugin.getLogger().warning("Built-in Discord access is enabled but not configured. Set access.discord.guild-id and the "
                     + tokenEnvironment + " environment variable. Tag access will be denied unless permission fallback is enabled.");
             started.set(false);
@@ -92,7 +94,8 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
 
     @Override
     public boolean isAvailable() {
-        return ready && jda != null && jda.getGuildById(guildId()) != null;
+        JDA current = jda;
+        return ready && current != null && guildIds().stream().anyMatch(id -> current.getGuildById(id) != null);
     }
 
     @Override
@@ -104,12 +107,19 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
         if (discordId == null) {
             return AccessResult.DENIED;
         }
-        Set<String> memberRoles = roleCache.get(discordId);
-        if (memberRoles == null) {
-            requestMember(discordId);
-            return AccessResult.PENDING;
+        boolean pending = false;
+        JDA current = jda;
+        for (String guildId : guildIds()) {
+            if (current == null || current.getGuildById(guildId) == null) continue;
+            Set<String> memberRoles = roleCache.get(cacheKey(discordId, guildId));
+            if (memberRoles == null) {
+                requestMember(discordId, guildId);
+                pending = true;
+            } else if (memberRoles.stream().anyMatch(roleIds::contains)) {
+                return AccessResult.ALLOWED;
+            }
         }
-        return memberRoles.stream().anyMatch(roleIds::contains) ? AccessResult.ALLOWED : AccessResult.DENIED;
+        return pending ? AccessResult.PENDING : AccessResult.DENIED;
     }
 
     @Override
@@ -119,23 +129,32 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
 
     @Override
     public void onReady(ReadyEvent event) {
-        Guild guild = event.getJDA().getGuildById(guildId());
-        if (guild == null) {
-            plugin.getLogger().severe("The built-in Discord bot is not in the configured guild. Role access will remain unavailable.");
+        List<String> configuredGuildIds = guildIds();
+        List<Guild> guilds = configuredGuildIds.stream().map(event.getJDA()::getGuildById)
+                .filter(java.util.Objects::nonNull).toList();
+        if (guilds.isEmpty()) {
+            plugin.getLogger().severe("The built-in Discord bot is not in any configured guild. Role access will remain unavailable.");
             return;
         }
+        for (String configuredGuildId : configuredGuildIds) {
+            if (event.getJDA().getGuildById(configuredGuildId) == null) {
+                plugin.getLogger().warning("The built-in Discord bot is not in configured guild " + configuredGuildId + ".");
+            }
+        }
         ready = true;
-        guild.updateCommands().addCommands(
-                Commands.slash("sltagdisplay", "Link your Minecraft account to choose Discord role tags")
-                        .addSubcommands(new SubcommandData("link", "Link your Minecraft account using a one-time code")
-                                .addOption(OptionType.STRING, "code", "The one-time code shown in Minecraft", true))
-        ).queue(
-                ignored -> plugin.getLogger().info("Registered the /sltagdisplay link command in the configured Discord server."),
-                error -> plugin.getLogger().warning("Could not register the built-in Discord link command: " + error.getMessage())
-        );
+        for (Guild guild : guilds) {
+            guild.updateCommands().addCommands(
+                    Commands.slash("sltagdisplay", "Link your Minecraft account to choose Discord role tags")
+                            .addSubcommands(new SubcommandData("link", "Link your Minecraft account using a one-time code")
+                                    .addOption(OptionType.STRING, "code", "The one-time code shown in Minecraft", true))
+            ).queue(
+                    ignored -> plugin.getLogger().info("Registered the /sltagdisplay link command in Discord server " + guild.getId() + "."),
+                    error -> plugin.getLogger().warning("Could not register the built-in Discord link command: " + error.getMessage())
+            );
+        }
 
         for (String discordId : new HashSet<>(links.allLinks().values())) {
-            requestMember(discordId);
+            for (String configuredGuildId : configuredGuildIds) requestMember(discordId, configuredGuildId);
         }
         plugin.getLogger().info("Built-in Discord role access is ready.");
     }
@@ -145,7 +164,7 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
         if (!event.getName().equals("sltagdisplay") || !"link".equals(event.getSubcommandName())) {
             return;
         }
-        if (event.getGuild() == null || !event.getGuild().getId().equals(guildId())) {
+        if (event.getGuild() == null || !guildIds().contains(event.getGuild().getId())) {
             event.reply("Use this command in the configured Minecraft server's Discord guild.").setEphemeral(true).queue();
             return;
         }
@@ -171,53 +190,54 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
 
     @Override
     public void onGuildMemberRoleAdd(GuildMemberRoleAddEvent event) {
-        if (event.getGuild().getId().equals(guildId())) {
+        if (guildIds().contains(event.getGuild().getId())) {
             updateRoles(event.getMember());
         }
     }
 
     @Override
     public void onGuildMemberRoleRemove(GuildMemberRoleRemoveEvent event) {
-        if (event.getGuild().getId().equals(guildId())) {
+        if (guildIds().contains(event.getGuild().getId())) {
             updateRoles(event.getMember());
         }
     }
 
     @Override
     public void onGuildMemberJoin(GuildMemberJoinEvent event) {
-        if (event.getGuild().getId().equals(guildId())) {
+        if (guildIds().contains(event.getGuild().getId())) {
             updateRoles(event.getMember());
         }
     }
 
     @Override
     public void onGuildMemberRemove(GuildMemberRemoveEvent event) {
-        if (!event.getGuild().getId().equals(guildId())) {
+        if (!guildIds().contains(event.getGuild().getId())) {
             return;
         }
         String discordId = event.getUser().getId();
-        roleCache.remove(discordId);
+        roleCache.remove(cacheKey(discordId, event.getGuild().getId()));
         UUID playerId = links.playerId(discordId);
         if (playerId != null) {
             scheduleRefresh(playerId);
         }
     }
 
-    private void requestMember(String discordId) {
+    private void requestMember(String discordId, String guildId) {
         JDA current = jda;
         if (!isAvailable() || current == null) {
             return;
         }
         long now = System.currentTimeMillis();
-        Long previousRequest = lastMemberRequest.putIfAbsent(discordId, now);
+        String key = cacheKey(discordId, guildId);
+        Long previousRequest = lastMemberRequest.putIfAbsent(key, now);
         if (previousRequest != null && now - previousRequest < MEMBER_RETRY_MILLIS) {
             return;
         }
         if (previousRequest != null) {
-            lastMemberRequest.put(discordId, now);
+            lastMemberRequest.put(key, now);
         }
 
-        Guild guild = current.getGuildById(guildId());
+        Guild guild = current.getGuildById(guildId);
         if (guild == null) {
             return;
         }
@@ -228,14 +248,14 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
     }
 
     private void updateRoles(Member member) {
-        if (member == null || !member.getGuild().getId().equals(guildId())) {
+        if (member == null || !guildIds().contains(member.getGuild().getId())) {
             return;
         }
         Set<String> roleIds = new HashSet<>();
         for (Role role : member.getRoles()) {
             roleIds.add(role.getId());
         }
-        roleCache.put(member.getId(), Set.copyOf(roleIds));
+        roleCache.put(cacheKey(member.getId(), member.getGuild().getId()), Set.copyOf(roleIds));
         UUID playerId = links.playerId(member.getId());
         if (playerId != null) {
             scheduleRefresh(playerId);
@@ -249,7 +269,11 @@ public final class BuiltInDiscordBot extends ListenerAdapter implements DiscordR
         Bukkit.getScheduler().runTask(plugin, () -> refreshCallback.accept(playerId));
     }
 
-    private String guildId() {
-        return plugin.getConfig().getString("access.discord.guild-id", "").trim();
+    private List<String> guildIds() {
+        return DiscordGuildIds.fromConfig(plugin);
+    }
+
+    private String cacheKey(String discordId, String guildId) {
+        return guildId + ":" + discordId;
     }
 }

@@ -11,7 +11,8 @@ access:
   # unavailable or still loading. Leave false to fail closed for role-only users.
   fallback-to-permissions: false
   discord:
-    # Discord server ID used by DiscordSRV and the built-in bot.
+    # Discord server IDs used by DiscordSRV and the built-in bot. Use a comma-
+    # separated value or a YAML list, for example: ["123...", "456..."].
     guild-id: ""
     # The built-in bot reads its token from this environment variable name.
     token-environment-variable: "SLTAGDISPLAY_DISCORD_TOKEN"

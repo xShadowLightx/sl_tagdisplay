@@ -16,6 +16,8 @@ import io.github.shadowlight.tagdisplay.model.TagType;
 import io.github.shadowlight.tagdisplay.storage.PlayerSelectionStore;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.Configuration;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -45,6 +47,7 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        migrateMissingConfigOptions();
         saveResource("player-selections.yml", false);
         saveResource("discord-links.yml", false);
         getServer().getPluginManager().registerEvents(this, this);
@@ -124,6 +127,7 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
     public boolean reloadPluginConfiguration() {
         try {
             reloadConfig();
+            migrateMissingConfigOptions();
         } catch (RuntimeException exception) {
             getLogger().severe("Configuration reload failed: " + exception.getMessage());
             return false;
@@ -163,6 +167,55 @@ public final class SLTagDisplayPlugin extends JavaPlugin implements Listener {
             return false;
         }
         return reloadPluginConfiguration();
+    }
+
+    private void migrateMissingConfigOptions() {
+        Configuration defaults = getConfig().getDefaults();
+        if (defaults == null) return;
+
+        int added = copyMissingOptions(getConfig(), defaults, true);
+        if (added == 0) return;
+        try {
+            saveConfig();
+            getLogger().info("Updated config.yml with " + added
+                    + " missing default option(s). Existing values and tag definitions were preserved.");
+        } catch (RuntimeException exception) {
+            getLogger().warning("Could not save migrated config.yml options: " + exception.getMessage());
+        }
+    }
+
+    private int copyMissingOptions(ConfigurationSection target, ConfigurationSection defaults, boolean root) {
+        int added = 0;
+        for (String key : defaults.getKeys(false)) {
+            if (root && (key.equals("headtags") || key.equals("gangtags"))) {
+                continue;
+            }
+
+            ConfigurationSection defaultChild = defaults.getConfigurationSection(key);
+            if (defaultChild != null) {
+                ConfigurationSection targetChild = target.getConfigurationSection(key);
+                if (!target.isSet(key)) {
+                    targetChild = target.createSection(key);
+                    copyComments(target, defaults, key);
+                    added++;
+                } else if (targetChild == null) {
+                    getLogger().warning("Keeping existing config.yml value at '" + key
+                            + "'; it is not a section, so defaults beneath it were not migrated.");
+                    continue;
+                }
+                added += copyMissingOptions(targetChild, defaultChild, false);
+            } else if (!target.isSet(key)) {
+                target.set(key, defaults.get(key));
+                copyComments(target, defaults, key);
+                added++;
+            }
+        }
+        return added;
+    }
+
+    private void copyComments(ConfigurationSection target, ConfigurationSection source, String key) {
+        target.setComments(key, source.getComments(key));
+        target.setInlineComments(key, source.getInlineComments(key));
     }
 
     public void openMenu(Player player, TagType type) {

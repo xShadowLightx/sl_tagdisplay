@@ -98,6 +98,8 @@ public final class TagAccessService {
     }
 
     private boolean hasPermission(Player player, TagDefinition tag) {
-        return tag.permission() != null && !tag.permission().isBlank() && player.hasPermission(tag.permission());
+        String allTagsPermission = "sltagdisplay." + tag.type().selectionKey() + ".*";
+        return player.hasPermission(allTagsPermission)
+                || (tag.permission() != null && !tag.permission().isBlank() && player.hasPermission(tag.permission()));
     }
 }

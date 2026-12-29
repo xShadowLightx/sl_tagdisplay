@@ -54,16 +54,6 @@ public final class TagCatalog {
                         .filter(value -> !value.isBlank())
                         .distinct()
                         .collect(Collectors.toList());
-                boolean hasAccessRule = switch (accessMode) {
-                    case "discordsrv", "builtin-discord" -> !roleIds.isEmpty();
-                    default -> !permission.isBlank();
-                };
-                if (rawDisplay.isBlank() || !hasAccessRule) {
-                    plugin.getLogger().warning("Ignoring " + type.displayName().toLowerCase(Locale.ROOT) + " '" + id
-                            + "': display text and an access rule matching access.mode are required.");
-                    continue;
-                }
-
                 if (accessMode.equals("discordsrv") || accessMode.equals("builtin-discord")) {
                     roleIds.removeIf(roleId -> {
                         boolean invalid = !roleId.matches("[0-9]{17,20}");
@@ -72,6 +62,15 @@ public final class TagCatalog {
                         }
                         return invalid;
                     });
+                }
+                boolean hasAccessRule = switch (accessMode) {
+                    case "discordsrv", "builtin-discord" -> !permission.isBlank() || !roleIds.isEmpty();
+                    default -> !permission.isBlank();
+                };
+                if (rawDisplay.isBlank() || !hasAccessRule) {
+                    plugin.getLogger().warning("Ignoring " + type.displayName().toLowerCase(Locale.ROOT) + " '" + id
+                            + "': display text and an access rule matching access.mode are required.");
+                    continue;
                 }
 
                 Material icon = Material.matchMaterial(tag.getString("icon", "NAME_TAG"));
@@ -87,7 +86,7 @@ public final class TagCatalog {
                         plugin.getLogger().warning("Ignoring empty " + type.displayName().toLowerCase(Locale.ROOT) + " '" + id + "'.");
                         continue;
                     }
-                    TagDefinition previous = replacement.putIfAbsent(id, new TagDefinition(id, display, permission, Set.copyOf(roleIds), icon));
+                    TagDefinition previous = replacement.putIfAbsent(id, new TagDefinition(id, type, display, permission, Set.copyOf(roleIds), icon));
                     if (previous != null) {
                         plugin.getLogger().warning("Ignoring duplicate " + type.displayName().toLowerCase(Locale.ROOT) + " ID '" + id + "'.");
                     }

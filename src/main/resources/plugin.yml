@@ -21,6 +21,12 @@ commands:
     description: Manage SL Tag Display.
     usage: /tagdisplay <admin|reload|link|unlink|cancel|help>
 permissions:
+  sltagdisplay.headtag.*:
+    description: Grants access to every configured headtag.
+    default: false
+  sltagdisplay.gangtag.*:
+    description: Grants access to every configured gangtag.
+    default: false
   sltagdisplay.admin:
     description: Open the tag management menu and reload the plugin configuration.
     default: op

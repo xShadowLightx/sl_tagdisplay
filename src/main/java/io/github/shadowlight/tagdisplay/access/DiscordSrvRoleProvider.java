@@ -6,6 +6,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -27,8 +28,11 @@ public final class DiscordSrvRoleProvider implements DiscordRoleProvider {
                 return false;
             }
             Object jda = invoke(discordSrv, "getJda");
-            return jda != null && !guildId().isBlank()
-                    && invoke(jda, "getGuildById", String.class, guildId()) != null;
+            if (jda == null) return false;
+            for (String guildId : DiscordGuildIds.fromConfig(plugin)) {
+                if (invoke(jda, "getGuildById", String.class, guildId) != null) return true;
+            }
+            return false;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return false;
         }
@@ -50,23 +54,26 @@ public final class DiscordSrvRoleProvider implements DiscordRoleProvider {
             }
 
             Object jda = invoke(discordSrv, "getJda");
-            Object guild = invoke(jda, "getGuildById", String.class, guildId());
-            Object member = invoke(guild, "getMemberById", String.class, discordId);
-            if (member == null) {
-                return AccessResult.PENDING;
-            }
-
-            Object roles = invoke(member, "getRoles");
-            if (!(roles instanceof Collection<?> collection)) {
-                return AccessResult.PENDING;
-            }
-            for (Object role : collection) {
-                String roleId = (String) invoke(role, "getId");
-                if (roleIds.contains(roleId)) {
-                    return AccessResult.ALLOWED;
+            boolean pending = false;
+            for (String guildId : DiscordGuildIds.fromConfig(plugin)) {
+                Object guild = invoke(jda, "getGuildById", String.class, guildId);
+                if (guild == null) continue;
+                Object member = invoke(guild, "getMemberById", String.class, discordId);
+                if (member == null) {
+                    pending = true;
+                    continue;
+                }
+                Object roles = invoke(member, "getRoles");
+                if (!(roles instanceof Collection<?> collection)) {
+                    pending = true;
+                    continue;
+                }
+                for (Object role : collection) {
+                    String roleId = (String) invoke(role, "getId");
+                    if (roleIds.contains(roleId)) return AccessResult.ALLOWED;
                 }
             }
-            return AccessResult.DENIED;
+            return pending ? AccessResult.PENDING : AccessResult.DENIED;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             plugin.getLogger().fine("DiscordSRV role lookup is temporarily unavailable: " + exception.getMessage());
             return AccessResult.PENDING;
@@ -76,10 +83,6 @@ public final class DiscordSrvRoleProvider implements DiscordRoleProvider {
     @Override
     public void setRefreshCallback(Consumer<UUID> callback) {
         refreshCallback = callback;
-    }
-
-    private String guildId() {
-        return plugin.getConfig().getString("access.discord.guild-id", "").trim();
     }
 
     private static Object invoke(Object target, String methodName) throws ReflectiveOperationException {
